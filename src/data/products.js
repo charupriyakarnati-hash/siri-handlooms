@@ -1,0 +1,230 @@
+export const HERO_IMAGE = '/images/ikkat-saree-1.jpeg';
+
+export const CATEGORIES = [
+  {
+    id: 'pochampally-ikkat',
+    name: 'Pochampally Ikkat Sarees',
+    shortName: 'Pochampally Ikkat',
+    tagline: 'Double & single ikkat silk heirlooms from Bhoodan Pochampally',
+    count: '27 Weaves',
+    image: '/images/ikkat-saree-1.jpeg',
+  },
+  {
+    id: 'cotton-sarees',
+    name: 'Cotton Sarees',
+    shortName: 'Cotton Sarees',
+    tagline: 'Breathable Telangana & Mangalagiri daily-to-festive cottons',
+    count: '28+ Weaves',
+    image: '/images/4.jpeg',
+  },
+  {
+    id: 'sico-dress-materials',
+    name: 'Sico Dress Materials',
+    shortName: 'Sico Dress Sets',
+    tagline: 'Lustrous cotton-silk unstitched suits with woven zari borders',
+    count: '11 Sets',
+    image: '/images/s-2.jpeg',
+  },
+  {
+    id: 'raw-silk-dress-materials',
+    name: 'Raw Silk Dress Materials',
+    shortName: 'Raw Silk Sets',
+    tagline: 'Rich textured mulberry raw silk sets with heirloom dupattas',
+    count: '18+ Sets',
+    image: '/images/s-8.jpeg',
+  },
+  {
+    id: 'handloom-bedsheets',
+    name: 'Handloom Bedsheets',
+    shortName: 'Home Linen',
+    tagline: 'King-size pure cotton ikkat bedsheets with 2 pillow covers',
+    count: '16+ Designs',
+    image: '/images/5.jpeg',
+  },
+];
+
+// 27 Sarees present in public/images (12.jpeg omitted) @ ₹12,500
+const SAREE_FILES = [
+  'ikkat-saree-1.jpeg',
+  ...[4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(
+    (n) => `${n}.jpeg`
+  ),
+];
+
+const GENERATED_SAREES = SAREE_FILES.map((fileName, index) => {
+  const num = index + 1;
+  return {
+    id: `sh-ikkat-${String(num).padStart(3, '0')}`,
+    sku: `SH-IK-${100 + num}`,
+    name: `Pochampally Double Ikkat Silk Saree - Design ${num}`,
+    category: 'pochampally-ikkat',
+    categoryLabel: 'Pochampally Ikkat Saree',
+    price: 12500,
+    originalPrice: 14500,
+    fabric: 'Pure Mulberry Silk',
+    color: 'Maroon',
+    colorHex: '#7A1C1C',
+    stock: 3,
+    isBestSeller: num <= 4,
+    isNew: true,
+    badge: num <= 4 ? 'Best Seller' : 'New Arrival',
+    rating: 4.9,
+    reviewCount: 12 + num,
+    length: '5.5m Saree + 0.8m Contrast Blouse Piece',
+    care: 'Dry Clean Only. Store folded in a breathable muslin bag.',
+    origin: 'Bhoodan Pochampally, Telangana',
+    weight: '620 g',
+    description:
+      'Handwoven by master weavers in Bhoodan Pochampally, this pure mulberry silk double ikkat saree features intricate geometric motifs, antique gold zari borders, and a richly tasseled pallu.',
+    highlights: [
+      'GI-Tagged Authentic Pochampally Double Ikkat',
+      '100% Pure Mulberry Silk with Silk Mark assurance',
+      'Natural-finish antique gold tested zari border',
+      'Includes matching unstitched silk blouse piece',
+    ],
+    images: [`/images/${fileName}`],
+  };
+});
+
+// 11 Sico Dress Materials present in public/images (s-5..s-7 omitted) @ ₹1,700
+const SICO_FILES = [
+  's-2.jpeg',
+  's-3.jpeg',
+  's-4.jpeg',
+  's-8.jpeg',
+  's-9.jpeg',
+  's-10.jpeg',
+  's-11.jpeg',
+  's-12.jpeg',
+  's-13.jpeg',
+  's-14.jpeg',
+  's-15.jpeg',
+];
+
+const GENERATED_SICO = SICO_FILES.map((fileName, index) => {
+  const num = index + 1;
+  return {
+    id: `sh-sico-${String(num).padStart(3, '0')}`,
+    sku: `SH-SC-${300 + num}`,
+    name: `Sico Cotton-Silk Dress Material Set - Design ${num}`,
+    category: 'sico-dress-materials',
+    categoryLabel: 'Sico Dress Material',
+    price: 1700,
+    originalPrice: 2100,
+    fabric: 'Sico (Cotton-Silk)',
+    color: 'Green',
+    colorHex: '#1F5C58',
+    stock: 5,
+    isBestSeller: num <= 3,
+    isNew: true,
+    badge: num <= 3 ? 'Best Seller' : 'New Arrival',
+    rating: 4.8,
+    reviewCount: 8 + num,
+    length: 'Top: 2.5m | Bottom: 2.5m | Dupatta: 2.4m',
+    care: 'First Wash Dry Clean, gentle hand wash thereafter.',
+    origin: 'Siddipet & Pochampally, Telangana',
+    weight: '500 g',
+    description:
+      'Unstitched 3-piece Sico cotton-silk dress material blending breathable cotton comfort with subtle silk lustre and woven zari selvedge.',
+    highlights: [
+      'Complete 3-piece unstitched set (Kurta, Bottom & Dupatta)',
+      'Breathable cotton-silk weave with soft fall',
+      'Includes woven zari border dupatta',
+      'Direct-from-weaver fair trade pricing',
+    ],
+    images: [`/images/${fileName}`],
+  };
+});
+
+export const PRODUCTS = [...GENERATED_SAREES, ...GENERATED_SICO];
+
+export const FABRIC_OPTIONS = [
+  'All',
+  'Pure Mulberry Silk',
+  'Pure Cotton',
+  'Sico (Cotton-Silk)',
+  'Pure Raw Silk',
+];
+
+export const COLOR_OPTIONS = [
+  { name: 'All', hex: 'transparent' },
+  { name: 'Maroon', hex: '#7A1C1C' },
+  { name: 'Blue', hex: '#1B4965' },
+  { name: 'Gold', hex: '#C5A059' },
+  { name: 'Green', hex: '#184A3B' },
+  { name: 'Terracotta', hex: '#B85336' },
+  { name: 'Peach', hex: '#E6A992' },
+  { name: 'Magenta', hex: '#A61E4D' },
+  { name: 'Ivory', hex: '#E8DFD1' },
+];
+
+export const TESTIMONIALS = [
+  {
+    id: 1,
+    name: 'Ananya Reddy',
+    location: 'Hyderabad, Telangana',
+    product: 'Pochampally Double Ikkat Silk Saree - Design 1',
+    rating: 5,
+    quote:
+      'I wore the Double Ikkat for my sister’s muhurtham and everyone asked which Pochampally loom it came from. The drape, zari finish, and muslin packaging felt like a true heirloom boutique.',
+  },
+  {
+    id: 2,
+    name: 'Meenakshi Sundaram',
+    location: 'Chennai, Tamil Nadu',
+    product: 'Pochampally Double Ikkat Silk Saree - Design 2',
+    rating: 5,
+    quote:
+      'Finally found genuinely authentic Telangana handlooms online! The weave is crisp, comfortable, and rich in detail.',
+  },
+  {
+    id: 3,
+    name: 'Priya Kulkarni',
+    location: 'Bengaluru, Karnataka',
+    product: 'Sico Cotton-Silk Dress Material Set - Design 1',
+    rating: 5,
+    quote:
+      'Ordered the Sico dress set for Diwali. The zari border on the dupatta is so refined and subtle — delivery to Bengaluru arrived quickly with lovely care notes.',
+  },
+];
+
+export const GALLERY_ITEMS = [
+  {
+    id: 'g1',
+    image: '/images/ikkat-saree-1.jpeg',
+    caption: 'Double Ikkat diamonds fresh off the Pochampally loom',
+    handle: '@sirihandlooms',
+  },
+  {
+    id: 'g2',
+    image: '/images/4.jpeg',
+    caption: 'Handwoven Pochampally Ikkat drape study',
+    handle: '@sirihandlooms',
+  },
+  {
+    id: 'g3',
+    image: '/images/s-2.jpeg',
+    caption: 'Lustrous Sico suit sets tailored for festive ease',
+    handle: '@sirihandlooms',
+  },
+  {
+    id: 'g4',
+    image: '/images/s-3.jpeg',
+    caption: 'Unstitched Sico cotton-silk weaves with zari border',
+    handle: '@sirihandlooms',
+  },
+];
+
+export const formatINR = (amount) =>
+  amount == null
+    ? ''
+    : new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: 0,
+      }).format(amount);
+
+export const WHATSAPP_NUMBER = '919581747958';
+
+export const buildWhatsAppUrl = (message) =>
+  `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;

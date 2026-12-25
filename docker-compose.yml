@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: siri-handlooms-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: siri_handlooms
+      POSTGRES_USER: siri_app
+      POSTGRES_PASSWORD: siri_strong_password_change_me
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./server/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U siri_app -d siri_handlooms']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
