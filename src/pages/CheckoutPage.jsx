@@ -17,6 +17,7 @@ import { formatINR } from '../data/products';
 
 const UPI_ID = '9581747958-2@ybl';
 const PAYEE_NAME = 'Siri Handlooms';
+const WHATSAPP_NUMBER = '919581747958'; // Replace with 91 + your 10-digit WhatsApp order number
 
 const INDIAN_STATES = [
   'Telangana',
@@ -45,7 +46,6 @@ export default function CheckoutPage() {
     shippingFee,
     grandTotal,
     appliedCoupon,
-    placeServerOrder,
     finalizeOrderLocally,
     showToast,
   } = useStore();
@@ -137,27 +137,64 @@ export default function CheckoutPage() {
 
     try {
       const isCod = paymentMethod === 'cod';
-      const data = await placeServerOrder({
-        shippingAddress: form,
-        paymentMethod: isCod ? 'cod' : 'upi_direct',
-        paymentReference: isCod ? 'COD' : `UTR:${utrNumber.trim()}`,
-        paymentStatus: isCod ? 'pending' : 'pending_verification',
-      });
+      const orderNumber = `SH-${Date.now().toString().slice(-8)}`;
+      const paymentRef = isCod ? 'COD' : `UTR ${utrNumber.trim()}`;
 
       const confirmedOrder = {
-        ...data.order,
+        order_number: orderNumber,
+        created_at: new Date().toISOString(),
+        items: cart,
+        shipping_address: form,
+        subtotal,
+        discount,
+        shipping_fee: shippingFee,
+        total_amount: grandTotal,
+        coupon_code: appliedCoupon?.code || null,
         payment_method: isCod ? 'cod' : 'upi_direct',
         payment_status: isCod ? 'pending' : 'pending_verification',
-        razorpay_payment_id: isCod ? 'COD' : `UTR ${utrNumber.trim()}`,
+        razorpay_payment_id: paymentRef,
+        status: 'pending_whatsapp_confirmation',
       };
 
+      const itemsText = cart
+        .map(
+          (item) =>
+            `- ${item.name} (${item.sku || item.id}) x ${item.quantity} = ${formatINR(item.price * item.quantity)}`
+        )
+        .join('\n');
+
+      const message = [
+        `*New Order - ${PAYEE_NAME}*`,
+        `Order ID: ${orderNumber}`,
+        `Payment: ${isCod ? 'Cash on Delivery (COD)' : `Direct UPI (${paymentRef})`}`,
+        '',
+        `*Customer:* ${form.fullName.trim()}`,
+        `*Phone:* ${form.phone.trim()}`,
+        `*Email:* ${form.email.trim()}`,
+        `*Address:* ${form.address.trim()}, ${form.city.trim()}, ${form.state} - ${form.pincode.trim()}`,
+        '',
+        '*Items:*',
+        itemsText,
+        '',
+        `Subtotal: ${formatINR(subtotal)}`,
+        discount > 0 ? `Discount (${appliedCoupon?.code}): -${formatINR(discount)}` : null,
+        `Shipping: ${shippingFee === 0 ? 'FREE' : formatINR(shippingFee)}`,
+        `*Grand Total: ${formatINR(grandTotal)}*`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+
       finalizeOrderLocally(confirmedOrder);
+      showToast('Order details opened in WhatsApp. Please tap Send to confirm.');
       navigate(`/order-confirmation/${confirmedOrder.order_number}`, {
         state: { order: confirmedOrder },
       });
     } catch (err) {
-      setServerError(err.message || 'Unable to create order. Please try again.');
-      showToast(err.message || 'Checkout validation error', 'info');
+      setServerError(err.message || 'Unable to prepare order. Please try again.');
+      showToast(err.message || 'Checkout error', 'info');
     } finally {
       setSubmitting(false);
     }
@@ -384,7 +421,7 @@ export default function CheckoutPage() {
                       <p className="text-[11px] text-maroon mt-1">{errors.utr}</p>
                     ) : (
                       <p className="text-[11px] text-charcoal-light mt-1">
-                        Order is saved as pending verification until you confirm receipt in your UPI app.
+                        Order details are sent to WhatsApp for verification after you tap Send.
                       </p>
                     )}
                   </div>
@@ -443,14 +480,14 @@ export default function CheckoutPage() {
             <button type="submit" disabled={submitting} className="btn-primary w-full py-3.5 text-sm">
               {submitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Locking Inventory &amp; Creating Order...
+                  <Loader2 className="w-4 h-4 animate-spin" /> Preparing WhatsApp Order...
                 </>
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
                   {paymentMethod === 'cod'
-                    ? `Place COD Order — ${formatINR(grandTotal)}`
-                    : `Confirm UPI Order — ${formatINR(grandTotal)}`}
+                    ? `Place COD Order via WhatsApp — ${formatINR(grandTotal)}`
+                    : `Confirm UPI Order via WhatsApp — ${formatINR(grandTotal)}`}
                 </>
               )}
             </button>
