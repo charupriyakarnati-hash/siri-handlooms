@@ -38,8 +38,8 @@ export const CATEGORIES = [
     name: 'Raw Silk Dress Materials',
     shortName: 'Raw Silk Sets',
     tagline: 'Rich textured mulberry raw silk sets with heirloom dupattas',
-    count: '18+ Sets',
-    image: '/images/s-8.jpeg',
+    count: '11 Sets',
+    image: '/images/r-1.jpeg',
   },
   {
     id: 'handloom-bedsheets',
@@ -189,7 +189,50 @@ const GENERATED_LEHENGAS = LEHENGA_FILES.map((fileName, index) => {
   };
 });
 
-export const PRODUCTS = [...GENERATED_SAREES, ...GENERATED_SICO, ...GENERATED_LEHENGAS];
+// 11 Raw Silk Dress Materials (r-1 to r-11) @ ₹1,300
+const RAW_SILK_FILES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => `r-${n}.jpeg`);
+
+const GENERATED_RAW_SILK = RAW_SILK_FILES.map((fileName, index) => {
+  const num = index + 1;
+  return {
+    id: `sh-raw-${String(num).padStart(3, '0')}`,
+    sku: `SH-RS-${700 + num}`,
+    name: `Raw Silk Dress Material Set - Design ${num}`,
+    category: 'raw-silk-dress-materials',
+    categoryLabel: 'Raw Silk Dress Material',
+    price: 1300,
+    originalPrice: 1650,
+    fabric: 'Pure Raw Silk',
+    color: 'Maroon',
+    colorHex: '#7A1C1C',
+    stock: 4,
+    isBestSeller: num <= 2,
+    isNew: true,
+    badge: num <= 2 ? 'Best Seller' : 'New Arrival',
+    rating: 4.8,
+    reviewCount: 5 + num,
+    length: 'Top: 2.5m | Bottom: 2.5m | Dupatta: 2.4m',
+    care: 'Dry Clean Only. Store folded in a breathable muslin bag.',
+    origin: 'Pochampally, Telangana',
+    weight: '550 g',
+    description:
+      'Rich textured mulberry raw silk 3-piece unstitched dress material paired with a handwoven heirloom dupatta.',
+    highlights: [
+      'Complete 3-piece unstitched set (Kurta, Bottom & Dupatta)',
+      'Pure textured mulberry raw silk',
+      'Coordinated woven border dupatta',
+      'Direct-from-weaver fair trade pricing',
+    ],
+    images: [`/images/${fileName}`],
+  };
+});
+
+export const PRODUCTS = [
+  ...GENERATED_SAREES,
+  ...GENERATED_SICO,
+  ...GENERATED_LEHENGAS,
+  ...GENERATED_RAW_SILK,
+];
 
 export const FABRIC_OPTIONS = [
   'All',
