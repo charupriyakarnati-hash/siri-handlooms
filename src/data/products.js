@@ -6,7 +6,7 @@ export const CATEGORIES = [
     name: 'Pochampally Ikkat Sarees',
     shortName: 'Pochampally Ikkat',
     tagline: 'Double & single ikkat silk heirlooms from Bhoodan Pochampally',
-    count: '27 Weaves',
+    count: '48 Weaves',
     image: '/images/ikkat-saree-1.jpeg',
   },
   {
@@ -43,12 +43,13 @@ export const CATEGORIES = [
   },
 ];
 
-// 27 Sarees present in public/images (12.jpeg omitted) @ ₹12,500
+// 48 Sarees present in public/images (12, 37, 47-49, 52 omitted) @ ₹12,500
 const SAREE_FILES = [
   'ikkat-saree-1.jpeg',
-  ...[4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(
-    (n) => `${n}.jpeg`
-  ),
+  ...[
+    4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+    32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 50, 51, 53, 54, 55, 56, 57,
+  ].map((n) => `${n}.jpeg`),
 ];
 
 const GENERATED_SAREES = SAREE_FILES.map((fileName, index) => {
