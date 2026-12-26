@@ -22,8 +22,16 @@ export const CATEGORIES = [
     name: 'Sico Dress Materials',
     shortName: 'Sico Dress Sets',
     tagline: 'Lustrous cotton-silk unstitched suits with woven zari borders',
-    count: '11 Sets',
+    count: '14 Sets',
     image: '/images/s-2.jpeg',
+  },
+  {
+    id: 'lehengas',
+    name: 'Handloom Lehengas',
+    shortName: 'Lehengas',
+    tagline: 'Festive & bridal handwoven lehengas with coordinated dupattas',
+    count: '36 Designs',
+    image: '/images/l-1.jpeg',
   },
   {
     id: 'raw-silk-dress-materials',
@@ -87,11 +95,14 @@ const GENERATED_SAREES = SAREE_FILES.map((fileName, index) => {
   };
 });
 
-// 11 Sico Dress Materials present in public/images (s-5..s-7 omitted) @ ₹1,700
+// 14 Sico Dress Materials @ ₹1,700
 const SICO_FILES = [
   's-2.jpeg',
   's-3.jpeg',
   's-4.jpeg',
+  's-5.jpeg',
+  's-6.jpeg',
+  's-7.jpeg',
   's-8.jpeg',
   's-9.jpeg',
   's-10.jpeg',
@@ -137,7 +148,48 @@ const GENERATED_SICO = SICO_FILES.map((fileName, index) => {
   };
 });
 
-export const PRODUCTS = [...GENERATED_SAREES, ...GENERATED_SICO];
+// 36 Lehengas (l-17, l-18, l-28, l-32 omitted) @ ₹6,500
+const LEHENGA_FILES = [
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29,
+  30, 31, 33, 34, 35, 36, 37, 38, 39, 40,
+].map((n) => `l-${n}.jpeg`);
+
+const GENERATED_LEHENGAS = LEHENGA_FILES.map((fileName, index) => {
+  const num = index + 1;
+  return {
+    id: `sh-leh-${String(num).padStart(3, '0')}`,
+    sku: `SH-LH-${500 + num}`,
+    name: `Handloom Silk Lehenga Set - Design ${num}`,
+    category: 'lehengas',
+    categoryLabel: 'Lehenga Set',
+    price: 6500,
+    originalPrice: 7900,
+    fabric: 'Pure Mulberry Silk',
+    color: 'Maroon',
+    colorHex: '#7A1C1C',
+    stock: 3,
+    isBestSeller: num <= 2,
+    isNew: true,
+    badge: num <= 2 ? 'Best Seller' : 'New Arrival',
+    rating: 4.9,
+    reviewCount: 6 + num,
+    length: 'Lehenga: 4.0m | Blouse: 0.9m | Dupatta: 2.4m',
+    care: 'Dry Clean Only. Store folded in a breathable muslin bag.',
+    origin: 'Pochampally & Hyderabad, Telangana',
+    weight: '850 g',
+    description:
+      'Handwoven festive lehenga set paired with a matching blouse piece and woven border dupatta for weddings and celebrations.',
+    highlights: [
+      '3-piece set (Lehenga skirt, Blouse piece & Dupatta)',
+      'Rich handloom weave with zari border detailing',
+      'Unstitched for custom tailoring',
+      'Direct-from-weaver pricing',
+    ],
+    images: [`/images/${fileName}`],
+  };
+});
+
+export const PRODUCTS = [...GENERATED_SAREES, ...GENERATED_SICO, ...GENERATED_LEHENGAS];
 
 export const FABRIC_OPTIONS = [
   'All',
