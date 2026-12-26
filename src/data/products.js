@@ -22,7 +22,7 @@ export const CATEGORIES = [
     name: 'Sico Dress Materials',
     shortName: 'Sico Dress Sets',
     tagline: 'Lustrous cotton-silk unstitched suits with woven zari borders',
-    count: '14 Sets',
+    count: '42 Sets',
     image: '/images/s-2.jpeg',
   },
   {
@@ -148,6 +148,44 @@ const GENERATED_SICO = SICO_FILES.map((fileName, index) => {
   };
 });
 
+// 28 Sico Dress Materials (ss-1 to ss-28) @ ₹1,300
+const SICO_SS_FILES = Array.from({ length: 28 }, (_, i) => `ss-${i + 1}.jpeg`);
+
+const GENERATED_SICO_SS = SICO_SS_FILES.map((fileName, index) => {
+  const num = index + 1;
+  return {
+    id: `sh-sico-ss-${String(num).padStart(3, '0')}`,
+    sku: `SH-SS-${800 + num}`,
+    name: `Sico Dress Material Set (Classic) - Design ${num}`,
+    category: 'sico-dress-materials',
+    categoryLabel: 'Sico Dress Material',
+    price: 1300,
+    originalPrice: 1650,
+    fabric: 'Sico (Cotton-Silk)',
+    color: 'Green',
+    colorHex: '#1F5C58',
+    stock: 5,
+    isBestSeller: num <= 3,
+    isNew: true,
+    badge: num <= 3 ? 'Best Seller' : 'New Arrival',
+    rating: 4.8,
+    reviewCount: 6 + num,
+    length: 'Top: 2.5m | Bottom: 2.5m | Dupatta: 2.4m',
+    care: 'First Wash Dry Clean, gentle hand wash thereafter.',
+    origin: 'Siddipet & Pochampally, Telangana',
+    weight: '480 g',
+    description:
+      'Unstitched 3-piece classic Sico cotton-silk dress material offering comfortable all-day wear with delicate woven border detailing.',
+    highlights: [
+      'Complete 3-piece unstitched set (Kurta, Bottom & Dupatta)',
+      'Lightweight cotton-silk weave for everyday & festive wear',
+      'Coordinated woven border dupatta',
+      'Direct-from-weaver fair trade pricing',
+    ],
+    images: [`/images/${fileName}`],
+  };
+});
+
 // 36 Lehengas (l-17, l-18, l-28, l-32 omitted) @ ₹6,500
 const LEHENGA_FILES = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29,
@@ -230,6 +268,7 @@ const GENERATED_RAW_SILK = RAW_SILK_FILES.map((fileName, index) => {
 export const PRODUCTS = [
   ...GENERATED_SAREES,
   ...GENERATED_SICO,
+  ...GENERATED_SICO_SS,
   ...GENERATED_LEHENGAS,
   ...GENERATED_RAW_SILK,
 ];
