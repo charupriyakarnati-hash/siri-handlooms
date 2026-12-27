@@ -18,6 +18,7 @@ import { formatINR } from '../data/products';
 const UPI_ID = '9581747958-2@ybl';
 const PAYEE_NAME = 'Siri Handlooms';
 const WHATSAPP_NUMBER = '919581747958'; // Replace with 91 + your 10-digit WhatsApp order number
+const DELIVERY_CHARGE = 100;
 
 const INDIAN_STATES = [
   'Telangana',
@@ -44,13 +45,15 @@ export default function CheckoutPage() {
     subtotal,
     discount,
     shippingFee,
-    grandTotal,
     appliedCoupon,
     finalizeOrderLocally,
     showToast,
   } = useStore();
 
   const navigate = useNavigate();
+
+  const deliveryFee = subtotal > 0 ? Math.max(shippingFee ?? 0, DELIVERY_CHARGE) : 0;
+  const finalGrandTotal = Math.max(0, subtotal - discount + deliveryFee);
 
   const [form, setForm] = useState({
     fullName: user?.name || '',
@@ -83,7 +86,7 @@ export default function CheckoutPage() {
     );
   }
 
-  const upiIntentUrl = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&am=${Number(grandTotal)}&cu=INR`;
+  const upiIntentUrl = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(PAYEE_NAME)}&am=${Number(finalGrandTotal)}&cu=INR`;
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiIntentUrl)}`;
 
   const copyUpi = async () => {
@@ -147,8 +150,10 @@ export default function CheckoutPage() {
         shipping_address: form,
         subtotal,
         discount,
-        shipping_fee: shippingFee,
-        total_amount: grandTotal,
+        shipping_fee: deliveryFee,
+        shippingFee: deliveryFee,
+        total_amount: finalGrandTotal,
+        grandTotal: finalGrandTotal,
         coupon_code: appliedCoupon?.code || null,
         payment_method: isCod ? 'cod' : 'upi_direct',
         payment_status: isCod ? 'pending' : 'pending_verification',
@@ -178,8 +183,8 @@ export default function CheckoutPage() {
         '',
         `Subtotal: ${formatINR(subtotal)}`,
         discount > 0 ? `Discount (${appliedCoupon?.code}): -${formatINR(discount)}` : null,
-        `Shipping: ${shippingFee === 0 ? 'FREE' : formatINR(shippingFee)}`,
-        `*Grand Total: ${formatINR(grandTotal)}*`,
+        `Delivery Charges: ${formatINR(deliveryFee)}`,
+        `*Grand Total: ${formatINR(finalGrandTotal)}*`,
       ]
         .filter(Boolean)
         .join('\n');
@@ -377,7 +382,7 @@ export default function CheckoutPage() {
                     />
                     <div className="space-y-2.5 text-sm flex-1 w-full">
                       <p className="font-serif text-lg text-maroon">
-                        Scan &amp; Pay {formatINR(grandTotal)}
+                        Scan &amp; Pay {formatINR(finalGrandTotal)}
                       </p>
                       <p className="text-xs text-charcoal-muted leading-relaxed">
                         Open Google Pay, PhonePe, Paytm, or BHIM, scan the QR (or tap the UPI app link on mobile), and pay the exact amount.
@@ -466,14 +471,12 @@ export default function CheckoutPage() {
                 </div>
               )}
               <div className="flex justify-between text-charcoal-muted">
-                <span>Shipping</span>
-                <span className={shippingFee === 0 ? 'text-green-700 font-medium' : ''}>
-                  {shippingFee === 0 ? 'FREE' : formatINR(shippingFee)}
-                </span>
+                <span>Delivery Charges</span>
+                <span>{formatINR(deliveryFee)}</span>
               </div>
               <div className="flex justify-between text-lg font-semibold text-charcoal pt-3 border-t border-ivory-deep">
                 <span>Grand Total</span>
-                <span className="text-maroon">{formatINR(grandTotal)}</span>
+                <span className="text-maroon">{formatINR(finalGrandTotal)}</span>
               </div>
             </div>
 
@@ -486,8 +489,8 @@ export default function CheckoutPage() {
                 <>
                   <Lock className="w-4 h-4" />
                   {paymentMethod === 'cod'
-                    ? `Place COD Order via WhatsApp — ${formatINR(grandTotal)}`
-                    : `Confirm UPI Order via WhatsApp — ${formatINR(grandTotal)}`}
+                    ? `Place COD Order via WhatsApp — ${formatINR(finalGrandTotal)}`
+                    : `Confirm UPI Order via WhatsApp — ${formatINR(finalGrandTotal)}`}
                 </>
               )}
             </button>
