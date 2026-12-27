@@ -16,11 +16,15 @@ export default function ProductCard({ product }) {
   }, [imageSrc]);
 
   const hasPhoto = Boolean(imageSrc) && !imgFailed;
-  const showPrice = hasPhoto && product.price != null;
+  const price = product.price ?? product.variants?.[0]?.priceInr ?? null;
+  const originalPrice = product.originalPrice ?? product.variants?.[0]?.originalPriceInr ?? price;
+  const showPrice = hasPhoto && price != null;
   const discountPct =
-    showPrice && product.originalPrice > product.price
-      ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+    showPrice && originalPrice > price
+      ? Math.round(((originalPrice - price) / originalPrice) * 100)
       : 0;
+  const fabricLabel = product.fabric || product.categoryLabel || 'Handloom';
+  const ratingValue = typeof product.rating === 'number' ? product.rating.toFixed(1) : '4.8';
 
   return (
     <article className="group bg-white rounded-sm border border-ivory-deep/80 overflow-hidden shadow-boutique hover:shadow-boutique-hover transition-all duration-300 flex flex-col h-full min-w-0">
@@ -75,7 +79,7 @@ export default function ProductCard({ product }) {
         </div>
 
         {/* Subtle bottom stock notice */}
-        {product.stock <= 2 && (
+        {product.stock != null && product.stock <= 2 && (
           <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 pointer-events-none">
             <span className="inline-block px-2 py-0.5 text-[9px] sm:text-[10px] font-medium bg-charcoal/85 text-gold-light rounded-sm backdrop-blur-sm">
               Only {product.stock} left
@@ -88,11 +92,11 @@ export default function ProductCard({ product }) {
       <div className="p-2.5 sm:p-4 flex flex-col flex-1 min-w-0">
         <div className="flex items-center justify-between gap-1.5 mb-1 sm:mb-1.5">
           <span className="text-[9px] sm:text-[10px] uppercase tracking-wider font-medium px-1.5 py-0.5 sm:px-2 rounded-sm bg-gold-soft text-gold-dark border border-gold/25 truncate">
-            {product.fabric}
+            {fabricLabel}
           </span>
           <span className="flex items-center gap-0.5 text-[11px] sm:text-xs text-charcoal-muted shrink-0">
             <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-gold text-gold" />
-            {product.rating.toFixed(1)}
+            {ratingValue}
           </span>
         </div>
 
@@ -107,11 +111,11 @@ export default function ProductCard({ product }) {
           {showPrice && (
             <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2 mb-2 sm:mb-3">
               <span className="text-sm sm:text-base font-semibold text-maroon">
-                {formatINR(product.price)}
+                {formatINR(price)}
               </span>
-              {product.originalPrice > product.price && (
+              {originalPrice > price && (
                 <span className="text-[11px] sm:text-xs text-charcoal-light line-through">
-                  {formatINR(product.originalPrice)}
+                  {formatINR(originalPrice)}
                 </span>
               )}
             </div>
@@ -119,7 +123,7 @@ export default function ProductCard({ product }) {
 
           <button
             type="button"
-            onClick={() => addToCart(product, 1, true)}
+            onClick={() => addToCart({ ...product, price, originalPrice }, 1, true)}
             className="w-full py-2 sm:py-2.5 px-2 sm:px-3 rounded-sm border border-maroon text-maroon hover:bg-maroon hover:text-ivory text-[10px] sm:text-xs font-medium tracking-wide uppercase flex items-center justify-center gap-1.5 sm:gap-2 transition-colors duration-200 whitespace-nowrap"
           >
             <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
