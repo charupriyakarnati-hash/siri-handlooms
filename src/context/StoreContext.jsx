@@ -12,7 +12,7 @@ const STORAGE_KEYS = {
 };
 
 const FREE_SHIPPING_THRESHOLD = 1999;
-const SHIPPING_FEE = 99;
+const SHIPPING_FEE = 100;
 
 function loadJSON(key, fallback) {
   try {
@@ -270,7 +270,7 @@ export function StoreProvider({ children }) {
 
   const shippingFee = useMemo(() => {
     if (subtotal === 0) return 0;
-    return subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
+    return SHIPPING_FEE;
   }, [subtotal]);
 
   const grandTotal = useMemo(
@@ -278,179 +278,7 @@ export function StoreProvider({ children }) {
     [subtotal, discount, shippingFee]
   );
 
-  const amountToFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+  const amountToFreeShipping = 0;
 
   // Server-validated Coupon Apply
-  const applyCoupon = useCallback(
-    async (rawCode) => {
-      const code = rawCode.trim().toUpperCase();
-      if (!code) return { ok: false, message: 'Please enter a promo code.' };
-      try {
-        const res = await apiFetch('/api/coupons/validate', {
-          method: 'POST',
-          body: { code, subtotalInr: subtotal },
-        });
-        const c = {
-          code: res.coupon.code,
-          discountType: res.coupon.discountType,
-          discountValue: res.coupon.discountValue,
-          discountPercent: res.coupon.discountType === 'percent' ? res.coupon.discountValue : null,
-          minSubtotalInr: res.coupon.minSubtotalInr,
-          label: res.coupon.description,
-        };
-        setAppliedCoupon(c);
-        showToast(`Coupon ${c.code} verified & applied!`);
-        return { ok: true, message: `${c.label} applied!` };
-      } catch (err) {
-        return { ok: false, message: err.message || 'Invalid coupon code.' };
-      }
-    },
-    [subtotal, showToast]
-  );
-
-  const removeCoupon = useCallback(() => {
-    setAppliedCoupon(null);
-    showToast('Promo code removed', 'info');
-  }, [showToast]);
-
-  // Real Server-Side Order Creation (`POST /api/orders/create`)
-  const placeServerOrder = useCallback(
-    async ({ shippingAddress, paymentMethod, notes }) => {
-      const payload = {
-        items: cart.map((item) => ({
-          variantId: item.variantId || undefined,
-          sku: item.sku || undefined,
-          quantity: item.quantity,
-        })),
-        shippingAddress: {
-          fullName: shippingAddress.fullName,
-          phone: shippingAddress.phone,
-          email: shippingAddress.email,
-          addressLine: shippingAddress.address || shippingAddress.addressLine,
-          city: shippingAddress.city,
-          state: shippingAddress.state,
-          pincode: shippingAddress.pincode,
-        },
-        paymentMethod,
-        couponCode: appliedCoupon?.code || null,
-        notes: notes || null,
-      };
-
-      const data = await apiFetch('/api/orders/create', {
-        method: 'POST',
-        body: payload,
-      });
-
-      if (paymentMethod === 'cod') {
-        setOrders((prev) => [data.order, ...prev]);
-        clearCart();
-        refreshProducts();
-        showToast(`COD Order #${data.order.order_number} confirmed!`);
-      }
-      return data;
-    },
-    [cart, appliedCoupon, clearCart, refreshProducts, showToast]
-  );
-
-  const finalizeOrderLocally = useCallback(
-    (orderObj) => {
-      setOrders((prev) => [orderObj, ...prev.filter((o) => o.order_number !== orderObj.order_number)]);
-      clearCart();
-      refreshProducts();
-      showToast(`Order #${orderObj.order_number} paid & confirmed!`);
-    },
-    [clearCart, refreshProducts, showToast]
-  );
-
-  // Real JWT Auth
-  const loginWithCredentials = useCallback(
-    async (email, password) => {
-      const data = await apiFetch('/api/auth/login', {
-        method: 'POST',
-        body: { email, password },
-      });
-      setAuthToken(data.token);
-      setUser(data.user);
-      const ordData = await apiFetch('/api/orders/my').catch(() => ({ orders: [] }));
-      if (Array.isArray(ordData?.orders)) setOrders(ordData.orders);
-      showToast(`Welcome back, ${data.user.name}!`);
-      setIsAuthOpen(false);
-      return data.user;
-    },
-    [showToast]
-  );
-
-  const registerAccount = useCallback(
-    async ({ name, email, phone, password }) => {
-      const data = await apiFetch('/api/auth/register', {
-        method: 'POST',
-        body: { name, email, phone, password },
-      });
-      setAuthToken(data.token);
-      setUser(data.user);
-      showToast(`Account created! Welcome, ${data.user.name}!`);
-      setIsAuthOpen(false);
-      return data.user;
-    },
-    [showToast]
-  );
-
-  const logoutUser = useCallback(() => {
-    setAuthToken(null);
-    setUser(null);
-    showToast('Signed out gracefully', 'info');
-  }, [showToast]);
-
-  const value = {
-    products,
-    backendReady,
-    refreshProducts,
-    cart,
-    wishlist,
-    wishlistProducts,
-    orders,
-    user,
-    appliedCoupon,
-    cartCount,
-    subtotal,
-    discount,
-    shippingFee,
-    grandTotal,
-    amountToFreeShipping,
-    freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
-    isCartOpen,
-    setIsCartOpen,
-    isWishlistOpen,
-    setIsWishlistOpen,
-    isAuthOpen,
-    setIsAuthOpen,
-    quickViewProduct,
-    setQuickViewProduct,
-    activePolicy,
-    setActivePolicy,
-    toasts,
-    showToast,
-    dismissToast,
-    addToCart,
-    updateQuantity,
-    removeFromCart,
-    clearCart,
-    toggleWishlist,
-    isWishlisted,
-    applyCoupon,
-    removeCoupon,
-    placeServerOrder,
-    finalizeOrderLocally,
-    loginWithCredentials,
-    registerAccount,
-    logoutUser,
-  };
-
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
-}
-
-export function useStore() {
-  const ctx = useContext(StoreContext);
-  if (!ctx) throw new Error('useStore must be used inside StoreProvider');
-  return ctx;
-}
+  const applyCoupon =

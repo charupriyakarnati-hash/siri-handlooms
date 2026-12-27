@@ -49,7 +49,8 @@ export default function OrderConfirmationPage() {
   const subtotal = order.subtotal_inr ?? order.subtotal ?? 0;
   const discount = order.discount_inr ?? order.discount ?? 0;
   const shippingFee = order.shipping_inr ?? order.shippingFee ?? 0;
-  const grandTotal = order.grand_total_inr ?? order.grandTotal ?? 0;
+  const grandTotal =
+    order.grand_total_inr ?? order.grandTotal ?? Math.max(0, subtotal - discount + shippingFee);
   const couponCode = order.coupon_code || order.couponCode;
   const addr = order.shipping_address_json || order.customer || {};
   const customerName = addr.fullName || order.customer_name || '';
@@ -61,6 +62,7 @@ export default function OrderConfirmationPage() {
     `New Siri Handlooms Order #${orderNumber}`,
     `Name: ${customerName}`,
     `Phone: ${customerPhone}`,
+    `Delivery: ${formatINR(shippingFee)}`,
     `Total: ${formatINR(grandTotal)}`,
     `Payment: ${status} (${ref})`,
   ].join('\n');
@@ -167,7 +169,7 @@ export default function OrderConfirmationPage() {
                 </div>
               )}
               <div className="flex justify-between text-charcoal-muted">
-                <span>Shipping</span>
+                <span>Delivery Charges</span>
                 <span>{shippingFee === 0 ? 'FREE' : formatINR(shippingFee)}</span>
               </div>
               <div className="flex justify-between text-base font-semibold text-charcoal pt-2 border-t border-ivory-deep">
