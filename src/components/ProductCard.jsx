@@ -125,12 +125,3 @@ export default function ProductCard({ product }) {
             type="button"
             onClick={() => addToCart({ ...product, price, originalPrice }, 1, true)}
             className="w-full py-2 sm:py-2.5 px-2 sm:px-3 rounded-sm border border-maroon text-maroon hover:bg-maroon hover:text-ivory text-[10px] sm:text-xs font-medium tracking-wide uppercase flex items-center justify-center gap-1.5 sm:gap-2 transition-colors duration-200 whitespace-nowrap"
-          >
-            <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-            <span>Add to Cart</span>
-          </button>
-        </div>
-      </div>
-    </article>
-  );
-}
