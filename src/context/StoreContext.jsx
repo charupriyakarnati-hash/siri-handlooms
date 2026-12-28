@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { PRODUCTS as FALLBACK_PRODUCTS } from '../data/products';
 import { apiFetch, getAuthToken, setAuthToken } from '../lib/api';
-import { supabase } from '../lib/supabase';
+import { supabase, supabaseConfigStatus } from '../lib/supabase';
 
 const StoreContext = createContext(null);
 
@@ -312,29 +312,45 @@ export function StoreProvider({ children }) {
   }, [showToast]);
 
   const placeServerOrder = useCallback(
-    async ({ shippingAddress, paymentMethod, notes }) => {
+    async ({ shippingAddress, paymentMethod, paymentRef, notes }) => {
       const normalizedAddress = {
-        fullName: shippingAddress.fullName,
-        phone: shippingAddress.phone,
-        email: shippingAddress.email,
-        addressLine: shippingAddress.address || shippingAddress.addressLine || '',
-        city: shippingAddress.city || '',
-        state: shippingAddress.state || '',
-        pincode: shippingAddress.pincode || '',
+        fullName: (shippingAddress.fullName || '').trim(),
+        phone: (shippingAddress.phone || '').trim(),
+        email: (shippingAddress.email || '').trim(),
+        addressLine: (shippingAddress.addressLine || shippingAddress.address || '').trim(),
+        city: (shippingAddress.city || '').trim(),
+        state: (shippingAddress.state || '').trim(),
+        pincode: (shippingAddress.pincode || '').trim(),
       };
 
       const orderNumber = generateOrderNumber();
-      const orderItems = cart.map((item) => ({
-        id: item.id,
-        sku: item.sku || null,
-        variantId: item.variantId || null,
-        name: item.name,
-        fabric: item.fabric || 'Handloom',
-        length: item.length || '6.2m',
-        quantity: Number(item.quantity) || 1,
-        price: Number(item.price) || 0,
-        image: item.image || null,
-      }));
+      const estimatedDelivery = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toLocaleDateString(
+        'en-IN',
+        {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }
+      );
+
+      const orderItems = cart.map((item) => {
+        const unitPrice = Math.max(0, Math.round(Number(item.price) || 0));
+        const quantity = Math.max(1, Math.round(Number(item.quantity) || 1));
+        return {
+          id: item.id,
+          sku: item.sku || String(item.id || 'SKU-NA'),
+          variantId: item.variantId || null,
+          name: item.name,
+          fabric: item.fabric || 'Handloom',
+          length: item.length || '6.2m',
+          quantity,
+          price: unitPrice,
+          image: item.image || null,
+        };
+      });
+
+      console.info('[Supabase Config]', supabaseConfigStatus);
 
       if (supabase) {
         const numericUserId =
@@ -344,63 +360,133 @@ export function StoreProvider({ children }) {
               ? Number(user.id)
               : null;
 
+        const isCod = paymentMethod === 'cod';
+        const dbPaymentMethod = isCod ? 'cod' : 'razorpay';
+        const dbPaymentStatus = isCod ? 'cod_pending' : 'pending';
+        const dbFulfillmentStatus = isCod ? 'confirmed' : 'placed';
+
         const row = {
           order_number: orderNumber,
           user_id: numericUserId,
           customer_name: normalizedAddress.fullName,
-          customer_email: normalizedAddress.email || null,
+          customer_email: normalizedAddress.email,
           customer_phone: normalizedAddress.phone,
           shipping_address_json: normalizedAddress,
-          subtotal_inr: Number(subtotal) || 0,
-          discount_inr: Number(discount) || 0,
-          shipping_inr: Number(shippingFee) || 0,
-          total_inr: Number(grandTotal) || 0,
-          payment_method: paymentMethod || 'cod',
-          payment_status: paymentMethod === 'cod' ? 'pending' : 'initiated',
-          order_status: paymentMethod === 'cod' ? 'confirmed' : 'pending_payment',
+          payment_method: dbPaymentMethod,
+          payment_status: dbPaymentStatus,
+          fulfillment_status: dbFulfillmentStatus,
+          razorpay_payment_id: paymentRef || (isCod ? 'COD' : null),
+          subtotal_inr: Math.max(0, Math.round(Number(subtotal) || 0)),
+          discount_inr: Math.max(0, Math.round(Number(discount) || 0)),
           coupon_code: appliedCoupon?.code || null,
-          notes: notes || null,
+          shipping_inr: Math.max(0, Math.round(Number(shippingFee) || 0)),
+          grand_total_inr: Math.max(0, Math.round(Number(grandTotal) || 0)),
+          notes: notes || (paymentMethod === 'upi_direct' ? 'Direct UPI QR' : null),
+          estimated_delivery: estimatedDelivery,
         };
 
-        const { data: inserted, error } = await supabase
+        console.info('[Supabase public.orders insert payload]', row);
+
+        const { data: inserted, error, status: httpStatus } = await supabase
           .from('orders')
           .insert(row)
-          .select()
+          .select('id, order_number')
           .single();
 
         if (error) {
-          throw new Error(error.message || 'Failed to save order in Supabase.');
+          const errDetails = {
+            table: 'public.orders',
+            code: error.code ?? null,
+            message: error.message ?? 'Failed to save order in Supabase.',
+            details: error.details ?? null,
+            hint: error.hint ?? null,
+            status: httpStatus ?? error.status ?? null,
+            supabaseConfig: supabaseConfigStatus,
+            payload: row,
+          };
+          console.error('[Supabase public.orders insert failed]', errDetails);
+          const summary = [
+            errDetails.message,
+            errDetails.code ? `code=${errDetails.code}` : null,
+            errDetails.status ? `status=${errDetails.status}` : null,
+            errDetails.details,
+            errDetails.hint,
+          ]
+            .filter(Boolean)
+            .join(' | ');
+          const err = new Error(summary);
+          err.supabaseError = errDetails;
+          throw err;
         }
 
-        if (orderItems.length > 0) {
-          const itemRows = orderItems.map((item) => ({
-            order_id: inserted.id,
-            product_id: /^\d+$/.test(String(item.id ?? '')) ? Number(item.id) : null,
-            variant_id: /^\d+$/.test(String(item.variantId ?? '')) ? Number(item.variantId) : null,
-            sku: item.sku,
-            product_name: item.name,
-            fabric: item.fabric,
-            length: item.length,
-            quantity: item.quantity,
-            unit_price_inr: item.price,
-            line_total_inr: item.price * item.quantity,
-          }));
+        const itemRows = orderItems.map((item) => ({
+          order_id: inserted.id,
+          product_id: /^\d+$/.test(String(item.id ?? '')) ? Number(item.id) : null,
+          variant_id: /^\d+$/.test(String(item.variantId ?? '')) ? Number(item.variantId) : null,
+          sku: item.sku,
+          product_name: item.name,
+          fabric: item.fabric,
+          length: item.length,
+          image_url: item.image,
+          unit_price_inr: item.price,
+          quantity: item.quantity,
+          line_total_inr: item.price * item.quantity,
+        }));
 
-          const { error: itemsError } = await supabase.from('order_items').insert(itemRows);
+        if (itemRows.length > 0) {
+          console.info('[Supabase public.order_items insert payload]', itemRows);
+          const { error: itemsError, status: itemsHttpStatus } = await supabase
+            .from('order_items')
+            .insert(itemRows);
+
           if (itemsError) {
-            console.warn('Order saved, but order_items insert failed:', itemsError.message);
+            const errDetails = {
+              table: 'public.order_items',
+              code: itemsError.code ?? null,
+              message: itemsError.message ?? 'Failed to save order items in Supabase.',
+              details: itemsError.details ?? null,
+              hint: itemsError.hint ?? null,
+              status: itemsHttpStatus ?? itemsError.status ?? null,
+              supabaseConfig: supabaseConfigStatus,
+              payload: itemRows,
+            };
+            console.error('[Supabase public.order_items insert failed]', errDetails);
+            const summary = [
+              `Order #${inserted.order_number} created, but order_items insert failed: ${errDetails.message}`,
+              errDetails.code ? `code=${errDetails.code}` : null,
+              errDetails.status ? `status=${errDetails.status}` : null,
+              errDetails.details,
+              errDetails.hint,
+            ]
+              .filter(Boolean)
+              .join(' | ');
+            const err = new Error(summary);
+            err.supabaseError = errDetails;
+            throw err;
           }
         }
 
-        if (paymentMethod === 'cod') {
-          setOrders((prev) => [inserted, ...prev]);
+        const enrichedOrder = {
+          ...row,
+          ...inserted,
+          shipping_address_json: normalizedAddress,
+          items: orderItems,
+        };
+
+        if (isCod) {
+          setOrders((prev) => [
+            enrichedOrder,
+            ...prev.filter((o) => o.order_number !== enrichedOrder.order_number),
+          ]);
           clearCart();
           refreshProducts();
-          showToast(`COD Order #${inserted.order_number} confirmed!`);
+          showToast(`COD Order #${enrichedOrder.order_number} confirmed!`);
         }
 
-        return { order: inserted, source: 'supabase' };
+        return { order: enrichedOrder, source: 'supabase' };
       }
+
+      console.error('[Supabase Client Unavailable] Falling back to /api/orders/create', supabaseConfigStatus);
 
       const payload = {
         items: orderItems.map((item) => ({
@@ -431,29 +517,35 @@ export function StoreProvider({ children }) {
   );
 
   const finalizeOrderLocally = useCallback(
-    async (orderObj) => {
+    async (orderObj, { skipSupabaseUpdate = false } = {}) => {
       let savedOrder = orderObj;
 
-      if (supabase && orderObj?.order_number) {
+      if (!skipSupabaseUpdate && supabase && orderObj?.order_number) {
         const { data: updated, error } = await supabase
           .from('orders')
           .update({
             payment_status: 'paid',
-            order_status: 'confirmed',
+            fulfillment_status: 'confirmed',
           })
           .eq('order_number', orderObj.order_number)
           .select()
           .single();
 
-        if (!error && updated) {
-          savedOrder = updated;
+        if (error) {
+          console.error('[Supabase orders update failed]', error);
+        } else if (updated) {
+          savedOrder = {
+            ...orderObj,
+            ...updated,
+            items: orderObj.items || updated.items || [],
+          };
         }
       }
 
       setOrders((prev) => [savedOrder, ...prev.filter((o) => o.order_number !== savedOrder.order_number)]);
       clearCart();
       refreshProducts();
-      showToast(`Order #${savedOrder.order_number} paid & confirmed!`);
+      showToast(`Order #${savedOrder.order_number} confirmed!`);
     },
     [clearCart, refreshProducts, showToast]
   );

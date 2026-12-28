@@ -42,20 +42,35 @@ export default function OrderConfirmationPage() {
 
   // Normalize snake_case (PostgreSQL) & camelCase (legacy) smoothly
   const orderNumber = order.order_number || order.id;
-  const estDelivery = order.estimated_delivery || order.estimatedDelivery;
-  const status = order.payment_status || order.status;
-  const fulfillment = order.fulfillment_status || 'confirmed';
+  const estDelivery = order.estimated_delivery || order.estimatedDelivery || '5–7 Business Days';
+  const status = order.payment_status || order.status || 'pending';
+  const fulfillment = order.fulfillment_status || order.order_status || 'placed';
   const ref = order.razorpay_payment_id || order.razorpay_order_id || order.paymentRef || 'COD';
   const subtotal = order.subtotal_inr ?? order.subtotal ?? 0;
   const discount = order.discount_inr ?? order.discount ?? 0;
-  const shippingFee = order.shipping_inr ?? order.shippingFee ?? 0;
+  const shippingFee = order.shipping_inr ?? order.shipping_fee ?? order.shippingFee ?? 0;
   const grandTotal =
-    order.grand_total_inr ?? order.grandTotal ?? Math.max(0, subtotal - discount + shippingFee);
+    order.grand_total_inr ??
+    order.total_inr ??
+    order.grandTotal ??
+    order.total_amount ??
+    Math.max(0, subtotal - discount + shippingFee);
   const couponCode = order.coupon_code || order.couponCode;
-  const addr = order.shipping_address_json || order.customer || {};
+  const addr = order.shipping_address_json || order.shipping_address || order.customer || {};
   const customerName = addr.fullName || order.customer_name || '';
   const customerPhone = addr.phone || order.customer_phone || '';
   const customerEmail = addr.email || order.customer_email || '';
+  const addressLine = addr.addressLine || addr.address || '';
+  const city = addr.city || '';
+  const state = addr.state || '';
+  const pincode = addr.pincode || '';
+  const formattedAddress = [
+    addressLine,
+    city,
+    state && pincode ? `${state} — ${pincode}` : state || pincode,
+  ]
+    .filter(Boolean)
+    .join(', ');
   const items = order.items || [];
 
   const ownerAlertText = [
@@ -122,10 +137,10 @@ export default function OrderConfirmationPage() {
               </p>
               <p className="text-sm font-medium text-charcoal">{customerName}</p>
               <p className="text-xs sm:text-sm text-charcoal-muted leading-relaxed mt-0.5">
-                {addr.addressLine || addr.address}, {addr.city}, {addr.state} — {addr.pincode}
+                {formattedAddress}
               </p>
               <p className="text-xs text-charcoal-light mt-1">
-                {customerPhone} · {customerEmail}
+                {[customerPhone, customerEmail].filter(Boolean).join(' · ')}
               </p>
             </div>
 

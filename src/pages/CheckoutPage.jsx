@@ -46,6 +46,7 @@ export default function CheckoutPage() {
     discount,
     shippingFee,
     appliedCoupon,
+    placeServerOrder,
     finalizeOrderLocally,
     showToast,
   } = useStore();
@@ -68,8 +69,9 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState('upi_direct');
   const [utrNumber, setUtrNumber] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [copiedError, setCopiedError] = useState(false);
   const [errors, setErrors] = useState({});
-  const [serverError, setServerError] = useState('');
+  const [serverError, setServerError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (cart.length === 0) {
@@ -103,7 +105,7 @@ export default function CheckoutPage() {
   const updateField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: '' }));
-    if (serverError) setServerError('');
+    if (serverError) setServerError(null);
   };
 
   const validate = () => {
@@ -129,77 +131,121 @@ export default function CheckoutPage() {
     return Object.keys(e).length === 0;
   };
 
+  const buildWhatsAppMessage = (orderIdLabel, isCod, paymentRef, normalizedAddr) => {
+    const itemsText = cart
+      .map(
+        (item) =>
+          `- ${item.name} (${item.sku || item.id}) x ${item.quantity} = ${formatINR(item.price * item.quantity)}`
+      )
+      .join('\n');
+
+    const message = [
+      `*New Order - ${PAYEE_NAME}*`,
+      `Order ID: ${orderIdLabel}`,
+      `Payment: ${isCod ? 'Cash on Delivery (COD)' : `Direct UPI (${paymentRef})`}`,
+      '',
+      `*Customer:* ${normalizedAddr.fullName}`,
+      `*Phone:* ${normalizedAddr.phone}`,
+      `*Email:* ${normalizedAddr.email}`,
+      `*Address:* ${normalizedAddr.addressLine}, ${normalizedAddr.city}, ${normalizedAddr.state} - ${normalizedAddr.pincode}`,
+      '',
+      '*Items:*',
+      itemsText,
+      '',
+      `Subtotal: ${formatINR(subtotal)}`,
+      discount > 0 ? `Discount (${appliedCoupon?.code}): -${formatINR(discount)}` : null,
+      `Delivery Charges: ${formatINR(deliveryFee)}`,
+      `*Grand Total: ${formatINR(finalGrandTotal)}*`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+  };
+
+  const copyErrorDetails = async () => {
+    if (!serverError?.debugText) return;
+    try {
+      await navigator.clipboard.writeText(serverError.debugText);
+      setCopiedError(true);
+      showToast('Error details copied');
+      setTimeout(() => setCopiedError(false), 2000);
+    } catch {
+      showToast('Could not copy error details', 'info');
+    }
+  };
+
   const handlePlaceOrder = async (e) => {
-    e.preventDefault();
+    if (e?.preventDefault) e.preventDefault();
     if (!validate()) {
       showToast('Please review the highlighted details.', 'info');
       return;
     }
     setSubmitting(true);
-    setServerError('');
+    setServerError(null);
+    setCopiedError(false);
+
+    const isCod = paymentMethod === 'cod';
+    const paymentRef = isCod ? 'COD' : `UTR ${utrNumber.trim()}`;
+    const fallbackAddr = {
+      fullName: form.fullName.trim(),
+      phone: form.phone.trim(),
+      email: form.email.trim(),
+      addressLine: form.address.trim(),
+      city: form.city.trim(),
+      state: form.state,
+      pincode: form.pincode.trim(),
+    };
 
     try {
-      const isCod = paymentMethod === 'cod';
-      const orderNumber = `SH-${Date.now().toString().slice(-8)}`;
-      const paymentRef = isCod ? 'COD' : `UTR ${utrNumber.trim()}`;
+      const result = await placeServerOrder({
+        shippingAddress: form,
+        paymentMethod,
+        paymentRef,
+        notes: isCod ? 'Cash on Delivery' : `Direct UPI (${paymentRef})`,
+      });
+
+      const savedOrder = result?.order;
+      if (!savedOrder?.order_number) {
+        throw new Error('Order could not be confirmed by the server.');
+      }
+
+      const normalizedAddress = savedOrder.shipping_address_json || fallbackAddr;
 
       const confirmedOrder = {
-        order_number: orderNumber,
-        created_at: new Date().toISOString(),
-        items: cart,
-        shipping_address: form,
-        subtotal,
-        discount,
-        shipping_fee: deliveryFee,
-        shippingFee: deliveryFee,
-        total_amount: finalGrandTotal,
-        grandTotal: finalGrandTotal,
-        coupon_code: appliedCoupon?.code || null,
-        payment_method: isCod ? 'cod' : 'upi_direct',
-        payment_status: isCod ? 'pending' : 'pending_verification',
-        razorpay_payment_id: paymentRef,
-        status: 'pending_whatsapp_confirmation',
+        ...savedOrder,
+        shipping_address_json: normalizedAddress,
+        items: savedOrder.items?.length ? savedOrder.items : cart,
+        razorpay_payment_id: savedOrder.razorpay_payment_id || paymentRef,
       };
 
-      const itemsText = cart
-        .map(
-          (item) =>
-            `- ${item.name} (${item.sku || item.id}) x ${item.quantity} = ${formatINR(item.price * item.quantity)}`
-        )
-        .join('\n');
-
-      const message = [
-        `*New Order - ${PAYEE_NAME}*`,
-        `Order ID: ${orderNumber}`,
-        `Payment: ${isCod ? 'Cash on Delivery (COD)' : `Direct UPI (${paymentRef})`}`,
-        '',
-        `*Customer:* ${form.fullName.trim()}`,
-        `*Phone:* ${form.phone.trim()}`,
-        `*Email:* ${form.email.trim()}`,
-        `*Address:* ${form.address.trim()}, ${form.city.trim()}, ${form.state} - ${form.pincode.trim()}`,
-        '',
-        '*Items:*',
-        itemsText,
-        '',
-        `Subtotal: ${formatINR(subtotal)}`,
-        discount > 0 ? `Discount (${appliedCoupon?.code}): -${formatINR(discount)}` : null,
-        `Delivery Charges: ${formatINR(deliveryFee)}`,
-        `*Grand Total: ${formatINR(finalGrandTotal)}*`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+      const whatsappUrl = buildWhatsAppMessage(
+        confirmedOrder.order_number,
+        isCod,
+        paymentRef,
+        normalizedAddress
+      );
       window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
 
-      finalizeOrderLocally(confirmedOrder);
-      showToast('Order details opened in WhatsApp. Please tap Send to confirm.');
+      await finalizeOrderLocally(confirmedOrder, { skipSupabaseUpdate: true });
+      showToast('Order saved & opened in WhatsApp. Please tap Send to confirm.');
       navigate(`/order-confirmation/${confirmedOrder.order_number}`, {
         state: { order: confirmedOrder },
       });
     } catch (err) {
-      setServerError(err.message || 'Unable to prepare order. Please try again.');
-      showToast(err.message || 'Checkout error', 'info');
+      console.error('[Checkout Order Failed]', err);
+      const errorMsg = err?.message || 'Unable to save order. Please try again.';
+      const debugPayload = err?.supabaseError || {
+        message: errorMsg,
+        name: err?.name || 'Error',
+        status: err?.status || null,
+      };
+      setServerError({
+        message: errorMsg,
+        debugText: JSON.stringify(debugPayload, null, 2),
+        whatsappUrl: buildWhatsAppMessage('UNSAVED-DRAFT', isCod, paymentRef, fallbackAddr),
+      });
+      showToast(errorMsg, 'info');
     } finally {
       setSubmitting(false);
     }
@@ -225,11 +271,48 @@ export default function CheckoutPage() {
         </div>
 
         {serverError && (
-          <div className="mb-6 p-4 rounded-sm bg-maroon-soft border border-maroon/40 text-sm text-maroon flex items-start gap-2.5">
-            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-medium">Order Could Not Be Placed</p>
-              <p className="text-xs mt-0.5">{serverError}</p>
+          <div className="mb-6 p-4 rounded-sm bg-maroon-soft border border-maroon/40 text-sm text-maroon space-y-3">
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="font-medium">Order Could Not Be Saved to Database</p>
+                <p className="text-xs mt-0.5 break-words">{serverError.message}</p>
+              </div>
+            </div>
+
+            {serverError.debugText && (
+              <pre className="text-[11px] font-mono bg-white/80 border border-maroon/20 rounded-sm p-2.5 overflow-x-auto max-h-40 text-charcoal">
+                {serverError.debugText}
+              </pre>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handlePlaceOrder}
+                disabled={submitting}
+                className="btn-primary text-xs py-2 px-3.5"
+              >
+                {submitting ? 'Retrying...' : 'Retry Saving Order'}
+              </button>
+              <button
+                type="button"
+                onClick={copyErrorDetails}
+                className="btn-outline text-xs py-2 px-3.5 inline-flex items-center gap-1.5"
+              >
+                {copiedError ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedError ? 'Copied Error' : 'Copy Error Details'}
+              </button>
+              {serverError.whatsappUrl && (
+                <a
+                  href={serverError.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-medium underline text-maroon hover:text-gold-dark ml-auto"
+                >
+                  Send WhatsApp Message Manually
+                </a>
+              )}
             </div>
           </div>
         )}
