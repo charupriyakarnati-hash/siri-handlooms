@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { PRODUCTS as FALLBACK_PRODUCTS } from '../data/products';
 import { apiFetch, getAuthToken, setAuthToken } from '../lib/api';
+import { supabase } from '../lib/supabase';
 
 const StoreContext = createContext(null);
 
@@ -21,6 +22,12 @@ function loadJSON(key, fallback) {
   } catch {
     return fallback;
   }
+}
+
+function generateOrderNumber() {
+  const stamp = Date.now().toString().slice(-6);
+  const rand = Math.floor(100 + Math.random() * 900);
+  return `SH-${stamp}-${rand}`;
 }
 
 export function StoreProvider({ children }) {
@@ -306,21 +313,76 @@ export function StoreProvider({ children }) {
 
   const placeServerOrder = useCallback(
     async ({ shippingAddress, paymentMethod, notes }) => {
+      const normalizedAddress = {
+        fullName: shippingAddress.fullName,
+        phone: shippingAddress.phone,
+        email: shippingAddress.email,
+        addressLine: shippingAddress.address || shippingAddress.addressLine,
+        city: shippingAddress.city,
+        state: shippingAddress.state,
+        pincode: shippingAddress.pincode,
+      };
+
+      const orderNumber = generateOrderNumber();
+      const orderItems = cart.map((item) => ({
+        id: item.id,
+        sku: item.sku || null,
+        variantId: item.variantId || null,
+        name: item.name,
+        quantity: item.quantity,
+        price: item.price,
+        image: item.image || null,
+      }));
+
+      // Primary path: persist directly to Supabase PostgreSQL
+      if (supabase) {
+        const row = {
+          order_number: orderNumber,
+          user_id: user?.id || null,
+          customer_name: normalizedAddress.fullName,
+          customer_email: normalizedAddress.email || null,
+          customer_phone: normalizedAddress.phone,
+          shipping_address: normalizedAddress,
+          items: orderItems,
+          subtotal_inr: subtotal,
+          discount_inr: discount,
+          shipping_inr: shippingFee,
+          total_inr: grandTotal,
+          payment_method: paymentMethod,
+          payment_status: paymentMethod === 'cod' ? 'pending' : 'initiated',
+          order_status: paymentMethod === 'cod' ? 'confirmed' : 'pending_payment',
+          coupon_code: appliedCoupon?.code || null,
+          notes: notes || null,
+        };
+
+        const { data: inserted, error } = await supabase
+          .from('orders')
+          .insert(row)
+          .select()
+          .single();
+
+        if (error) {
+          throw new Error(error.message || 'Failed to save order in Supabase.');
+        }
+
+        if (paymentMethod === 'cod') {
+          setOrders((prev) => [inserted, ...prev]);
+          clearCart();
+          refreshProducts();
+          showToast(`COD Order #${inserted.order_number} confirmed!`);
+        }
+
+        return { order: inserted, source: 'supabase' };
+      }
+
+      // Fallback path if Supabase env vars are missing
       const payload = {
-        items: cart.map((item) => ({
+        items: orderItems.map((item) => ({
           variantId: item.variantId || undefined,
           sku: item.sku || undefined,
           quantity: item.quantity,
         })),
-        shippingAddress: {
-          fullName: shippingAddress.fullName,
-          phone: shippingAddress.phone,
-          email: shippingAddress.email,
-          addressLine: shippingAddress.address || shippingAddress.addressLine,
-          city: shippingAddress.city,
-          state: shippingAddress.state,
-          pincode: shippingAddress.pincode,
-        },
+        shippingAddress: normalizedAddress,
         paymentMethod,
         couponCode: appliedCoupon?.code || null,
         notes: notes || null,
@@ -339,15 +401,33 @@ export function StoreProvider({ children }) {
       }
       return data;
     },
-    [cart, appliedCoupon, clearCart, refreshProducts, showToast]
+    [cart, user, subtotal, discount, shippingFee, grandTotal, appliedCoupon, clearCart, refreshProducts, showToast]
   );
 
   const finalizeOrderLocally = useCallback(
-    (orderObj) => {
-      setOrders((prev) => [orderObj, ...prev.filter((o) => o.order_number !== orderObj.order_number)]);
+    async (orderObj) => {
+      let savedOrder = orderObj;
+
+      if (supabase && orderObj?.order_number) {
+        const { data: updated, error } = await supabase
+          .from('orders')
+          .update({
+            payment_status: 'paid',
+            order_status: 'confirmed',
+          })
+          .eq('order_number', orderObj.order_number)
+          .select()
+          .single();
+
+        if (!error && updated) {
+          savedOrder = updated;
+        }
+      }
+
+      setOrders((prev) => [savedOrder, ...prev.filter((o) => o.order_number !== savedOrder.order_number)]);
       clearCart();
       refreshProducts();
-      showToast(`Order #${orderObj.order_number} paid & confirmed!`);
+      showToast(`Order #${savedOrder.order_number} paid & confirmed!`);
     },
     [clearCart, refreshProducts, showToast]
   );
